@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dubai Development Pipeline · 3D Model</title>
+<meta name="description" content="Interactive 3D model of the upcoming development pipeline across Downtown Dubai, Business Bay, Marasi Drive and Dubai Design District, staged from pre-launch to handover." />
+<style>
+  :root{
+    --bg:#EEF1F5; --panel:#FFFFFF; --panel-2:#F5F7FA; --ink:#1B2430; --ink-dim:#5B6675;
+    --line:#D8DEE6; --accent:#B8873F; --accent-ink:#5B4419;
+    --stage-prelaunch:#8891A6; --stage-pipeline:#4C7EF3; --stage-early:#E8A33D;
+    --stage-construction:#D9622B; --stage-handover:#2F9E68;
+    --scene-bg-1:#0B0F16; --scene-bg-2:#141C28; --scene-grid:rgba(210,222,235,0.06);
+    --shadow: 0 10px 30px -12px rgba(20,26,36,.28);
+    --radius: 10px;
+    --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+    --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  :root[data-theme="dark"], @media (prefers-color-scheme: dark){ }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0A0E14; --panel:#121924; --panel-2:#0D1420; --ink:#E7ECF2; --ink-dim:#8B96A5;
+      --line:#232E3D; --accent:#D6A85B; --accent-ink:#F1D9AC;
+      --scene-bg-1:#05070B; --scene-bg-2:#0B121C; --scene-grid:rgba(210,222,235,0.05);
+      --shadow: 0 10px 34px -10px rgba(0,0,0,.55);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0A0E14; --panel:#121924; --panel-2:#0D1420; --ink:#E7ECF2; --ink-dim:#8B96A5;
+    --line:#232E3D; --accent:#D6A85B; --accent-ink:#F1D9AC;
+    --scene-bg-1:#05070B; --scene-bg-2:#0B121C; --scene-grid:rgba(210,222,235,0.05);
+    --shadow: 0 10px 34px -10px rgba(0,0,0,.55);
+  }
+  :root[data-theme="light"]{
+    --bg:#EEF1F5; --panel:#FFFFFF; --panel-2:#F5F7FA; --ink:#1B2430; --ink-dim:#5B6675;
+    --line:#D8DEE6; --accent:#B8873F; --accent-ink:#5B4419;
+    --scene-bg-1:#0B0F16; --scene-bg-2:#141C28; --scene-grid:rgba(210,222,235,0.06);
+    --shadow: 0 10px 30px -12px rgba(20,26,36,.28);
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body);
+    overflow:hidden;
+  }
+  ::selection{ background:var(--accent); color:#1a1400; }
+  #app{ display:flex; flex-direction:column; height:100vh; }
+
+  header{
+    display:flex; align-items:baseline; gap:16px; padding:14px 20px;
+    border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap;
+  }
+  .brand{ display:flex; flex-direction:column; gap:2px; margin-right:auto; }
+  .brand h1{
+    font-family:var(--font-display); font-size:19px; font-weight:700; margin:0; letter-spacing:.2px;
+  }
+  .brand .kicker{
+    font-family:var(--font-mono); font-size:10.5px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--accent); font-weight:600;
+  }
+  .brand .sub{ font-size:12px; color:var(--ink-dim); }
+  nav.tabs{ display:flex; gap:2px; background:var(--panel-2); border:1px solid var(--line); border-radius:999px; padding:3px; }
+  nav.tabs button{
+    appearance:none; border:none; background:transparent; color:var(--ink-dim); font:inherit;
+    font-size:12.5px; font-weight:600; padding:7px 16px; border-radius:999px; cursor:pointer;
+    transition:background .15s ease, color .15s ease;
+  }
+  nav.tabs button.active{ background:var(--accent); color:#1a1400; }
+  nav.tabs button:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible{
+    outline:2px solid var(--accent); outline-offset:2px;
+  }
+
+  main{ position:relative; flex:1; min-height:0; }
+  .view{ position:absolute; inset:0; display:none; }
+  .view.active{ display:flex; }
+
+  /* ---------- 3D VIEW ---------- */
+  #view-model{ }
+  #stage-wrap{ position:relative; flex:1; min-width:0; background:radial-gradient(ellipse at 50% 30%, var(--scene-bg-2), var(--scene-bg-1) 70%); }
+  #stage{
+    position:absolute; inset:0; perspective:3400px; perspective-origin:50% 50%;
+    cursor:grab; touch-action:none;
+  }
+  #stage.grabbing{ cursor:grabbing; }
+  #world{ position:absolute; left:50%; top:54%; width:0; height:0; transform-style:preserve-3d; will-change:transform; }
+
+  .ground-face{
+    position:absolute; left:0; top:0; transform-style:preserve-3d; background:
+      linear-gradient(var(--scene-grid) 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, var(--scene-grid) 1px, transparent 1px) 0 0/40px 40px,
+      #0d1420;
+    border:1px solid rgba(180,200,225,0.08);
+  }
+
+  .plot-pad{ position:absolute; left:0; top:0; transform-style:preserve-3d; }
+  .plot-pad .pf{ position:absolute; background:rgba(140,170,210,0.05); border:1px solid rgba(180,205,235,0.14); }
+
+  .building{ position:absolute; left:0; top:0; transform-style:preserve-3d; cursor:pointer; }
+  .building .face{ position:absolute; }
+  .building .face.top{ filter:brightness(1.28); }
+  .building .face.side-b{ filter:brightness(0.72); }
+  .building .face.side-l, .building .face.side-r{ filter:brightness(0.88); }
+  .building .win{
+    position:absolute; inset:0;
+    background-image: repeating-linear-gradient(to right, rgba(10,14,20,.35) 0 2px, transparent 2px 9px),
+                       repeating-linear-gradient(to top, rgba(255,230,170,.16) 0 2px, transparent 2px 8px);
+    mix-blend-mode:normal;
+  }
+  .building.dim{ opacity:.12; }
+  .building.selected .face.front{ box-shadow: inset 0 0 0 2px rgba(255,255,255,.85); }
+  .building:hover .face{ filter:brightness(1.12) saturate(1.05); }
+
+  .crane{ position:absolute; left:0; top:0; transform-style:preserve-3d; pointer-events:none; }
+  .crane .mast{ position:absolute; background:#c8ccd2; }
+  .crane .jib{ position:absolute; background:#c8ccd2; }
+  .crane .cwt{ position:absolute; background:#8a8f97; }
+
+  .district-tag{
+    position:absolute; left:0; top:0; transform-style:preserve-3d;
+    font-family:var(--font-mono); font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+    color:#0d0f13; white-space:nowrap; padding:0;
+  }
+  .district-tag .plate{
+    position:absolute; inset:0; display:flex; align-items:center; padding:0 14px;
+    font-size:12px; border-radius:3px;
+  }
+
+  /* HUD overlays */
+  .hud{ position:absolute; z-index:5; pointer-events:none; }
+  .hud > *{ pointer-events:auto; }
+  #legend{
+    top:14px; left:14px; background:color-mix(in srgb, var(--panel) 88%, transparent);
+    border:1px solid var(--line); border-radius:var(--radius); padding:10px 12px; box-shadow:var(--shadow);
+    backdrop-filter: blur(6px); max-width:230px;
+  }
+  #legend h2{ font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; margin:0 0 8px; color:var(--ink-dim); font-family:var(--font-mono); font-weight:600; }
+  .legend-row{ display:flex; align-items:center; gap:8px; padding:3px 2px; border-radius:6px; cursor:pointer; user-select:none; }
+  .legend-row:hover{ background:var(--panel-2); }
+  .legend-row input{ accent-color:var(--accent); }
+  .swatch{ width:12px; height:12px; border-radius:3px; flex:none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+  .legend-row span.lbl{ font-size:12.5px; flex:1; }
+  .legend-row span.cnt{ font-family:var(--font-mono); font-size:11px; color:var(--ink-dim); }
+
+  #districts-hud{
+    top:14px; right:14px; display:flex; flex-direction:column; gap:6px;
+    background:color-mix(in srgb, var(--panel) 88%, transparent); border:1px solid var(--line);
+    border-radius:var(--radius); padding:10px; box-shadow:var(--shadow); backdrop-filter: blur(6px); min-width:168px;
+  }
+  #districts-hud h2{ font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; margin:0 0 2px; color:var(--ink-dim); font-family:var(--font-mono); font-weight:600; }
+  #districts-hud button{
+    appearance:none; border:1px solid var(--line); background:var(--panel-2); color:var(--ink);
+    font:inherit; font-size:12px; text-align:left; padding:7px 10px; border-radius:7px; cursor:pointer;
+  }
+  #districts-hud button:hover{ border-color:var(--accent); }
+  #districts-hud button.active{ background:var(--accent); color:#1a1400; border-color:var(--accent); font-weight:700; }
+
+  #hint{
+    bottom:14px; left:14px; font-size:11.5px; color:var(--ink-dim); background:color-mix(in srgb, var(--panel) 78%, transparent);
+    border:1px solid var(--line); padding:6px 10px; border-radius:999px; backdrop-filter: blur(6px);
+  }
+  #zoombar{ bottom:14px; right:14px; display:flex; gap:6px; }
+  #zoombar button{
+    width:30px; height:30px; border-radius:8px; border:1px solid var(--line); background:var(--panel);
+    color:var(--ink); font-size:16px; line-height:1; cursor:pointer; box-shadow:var(--shadow);
+  }
+
+  #drawer{
+    position:absolute; top:0; right:0; height:100%; width:min(340px,88vw);
+    background:var(--panel); border-left:1px solid var(--line); box-shadow:-16px 0 30px -18px rgba(0,0,0,.35);
+    transform:translateX(100%); transition:transform .22s ease; z-index:6; display:flex; flex-direction:column;
+  }
+  #drawer.open{ transform:translateX(0); }
+  #drawer .dhead{ display:flex; align-items:flex-start; justify-content:space-between; gap:8px; padding:16px 16px 10px; border-bottom:1px solid var(--line); }
+  #drawer .dclose{ appearance:none; border:none; background:var(--panel-2); width:26px; height:26px; border-radius:7px; cursor:pointer; color:var(--ink-dim); font-size:15px; }
+  #drawer .dbody{ padding:14px 16px 20px; overflow-y:auto; }
+  #drawer .stage-pill{ display:inline-flex; align-items:center; gap:6px; font-family:var(--font-mono); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; padding:4px 10px; border-radius:999px; margin-bottom:12px; }
+  #drawer .stage-pill i{ width:8px;height:8px;border-radius:50%;display:inline-block; }
+  #drawer h3{ font-family:var(--font-display); font-size:19px; margin:0 0 2px; line-height:1.25; }
+  #drawer .developer{ font-size:12.5px; color:var(--ink-dim); margin-bottom:14px; }
+  #drawer dl{ margin:0 0 14px; display:grid; grid-template-columns:auto 1fr; gap:6px 12px; font-size:12.5px; }
+  #drawer dt{ color:var(--ink-dim); font-family:var(--font-mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; padding-top:1px; }
+  #drawer dd{ margin:0; font-variant-numeric:tabular-nums; }
+  #drawer p.note{ font-size:13px; line-height:1.55; color:var(--ink); margin:0 0 10px; }
+  #drawer .src{ font-size:11px; color:var(--ink-dim); border-top:1px solid var(--line); padding-top:10px; margin-top:4px; }
+
+  /* ---------- CONTACTS VIEW ---------- */
+  #view-contacts{ flex-direction:column; overflow:auto; background:var(--bg); }
+  .contacts-wrap{ max-width:1180px; margin:0 auto; width:100%; padding:22px 24px 60px; }
+  .contacts-head{ margin-bottom:16px; }
+  .contacts-head h2{ font-family:var(--font-display); font-size:22px; margin:0 0 4px; }
+  .contacts-head p{ margin:0; color:var(--ink-dim); font-size:13px; max-width:70ch; line-height:1.6; }
+  .toolbar{ display:flex; gap:10px; flex-wrap:wrap; margin:16px 0 14px; }
+  .toolbar input[type="search"], .toolbar select{
+    font:inherit; font-size:13px; padding:8px 12px; border-radius:8px; border:1px solid var(--line);
+    background:var(--panel); color:var(--ink);
+  }
+  .toolbar input[type="search"]{ min-width:220px; flex:1; }
+  .table-scroll{ overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); }
+  table{ border-collapse:collapse; width:100%; min-width:920px; font-size:13px; }
+  thead th{
+    text-align:left; font-family:var(--font-mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--ink-dim); padding:10px 14px; border-bottom:1px solid var(--line); background:var(--panel-2);
+    position:sticky; top:0;
+  }
+  tbody td{ padding:11px 14px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tbody tr:last-child td{ border-bottom:none; }
+  tbody tr:hover{ background:var(--panel-2); }
+  td.company{ font-weight:700; white-space:nowrap; }
+  td.role{ color:var(--ink); }
+  td.role .lvl{ display:block; font-family:var(--font-mono); font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-dim); margin-top:2px; }
+  td.contact-name{ white-space:nowrap; }
+  td.contact-name .noname{ color:var(--ink-dim); font-style:italic; }
+  td.phone, td.email{ font-variant-numeric:tabular-nums; white-space:nowrap; font-size:12.5px; }
+  td.email a, td.phone a{ color:var(--ink); text-decoration:none; border-bottom:1px dotted var(--line); }
+  td.email a:hover, td.phone a:hover{ border-color:var(--accent); color:var(--accent-ink); }
+  td.note{ color:var(--ink-dim); font-size:12px; max-width:260px; line-height:1.5; }
+  .lvl-badge{ display:inline-block; font-family:var(--font-mono); font-size:9.5px; text-transform:uppercase; letter-spacing:.07em; padding:2px 6px; border-radius:4px; font-weight:700; }
+  .lvl-csuite{ background:color-mix(in srgb, var(--stage-handover) 22%, transparent); color:var(--stage-handover); }
+  .lvl-exec{ background:color-mix(in srgb, var(--stage-pipeline) 22%, transparent); color:var(--stage-pipeline); }
+  .lvl-team{ background:color-mix(in srgb, var(--stage-prelaunch) 26%, transparent); color:var(--ink-dim); }
+
+  .methodology{ margin-top:22px; padding:16px 18px; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); font-size:12.5px; line-height:1.65; color:var(--ink-dim); }
+  .methodology strong{ color:var(--ink); }
+  .methodology h3{ font-size:11px; text-transform:uppercase; letter-spacing:.1em; font-family:var(--font-mono); color:var(--ink); margin:0 0 8px; }
+
+  footer{ border-top:1px solid var(--line); background:var(--panel); padding:8px 20px; font-size:11px; color:var(--ink-dim); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  footer a{ color:var(--ink-dim); }
+
+  @media (max-width: 720px){
+    #districts-hud{ display:none; }
+    #legend{ max-width:180px; }
+    #drawer{ width:100%; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    * { transition-duration:.001ms !important; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <span class="kicker">Dubai · Off-Plan &amp; Under-Construction Tracker</span>
+      <h1>Development Pipeline — 3D Model</h1>
+      <span class="sub">Downtown Dubai · Business Bay · Marasi Drive · Dubai Design District (d3)</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="View switcher">
+      <button id="tab-model" class="active" role="tab" aria-selected="true">3D Pipeline Model</button>
+      <button id="tab-contacts" role="tab" aria-selected="false">Contacts Directory</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="view-model" class="view active">
+      <div id="stage-wrap">
+        <div id="stage">
+          <div id="world"></div>
+        </div>
+
+        <div class="hud" id="legend">
+          <h2>Stage · click to filter</h2>
+          <div id="legend-rows"></div>
+        </div>
+
+        <div class="hud" id="districts-hud">
+          <h2>Focus district</h2>
+          <button data-district="all" class="active">All districts</button>
+        </div>
+
+        <div class="hud" id="hint">Drag to orbit · scroll or +/− to zoom · click a building for details</div>
+        <div class="hud" id="zoombar">
+          <button id="zoom-out" aria-label="Zoom out">−</button>
+          <button id="zoom-in" aria-label="Zoom in">+</button>
+        </div>
+
+        <aside id="drawer">
+          <div class="dhead">
+            <span></span>
+            <button class="dclose" id="drawer-close" aria-label="Close">✕</button>
+          </div>
+          <div class="dbody" id="drawer-body"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="view-contacts" class="view">
+      <div class="contacts-wrap">
+        <div class="contacts-head">
+          <h2>Sales &amp; Marketing Contacts Directory</h2>
+          <p>Developers and master-developers active across Downtown Dubai, Business Bay, Marasi Drive and Dubai Design District (d3), spanning C-suite, executive and team/junior-level enquiry desks. Compiled from each organisation's own public channels — see methodology below.</p>
+        </div>
+        <div class="toolbar">
+          <input type="search" id="contact-search" placeholder="Search company, name or role…" />
+          <select id="contact-level">
+            <option value="">All levels</option>
+            <option value="C-Suite">C-Suite</option>
+            <option value="Executive">Executive</option>
+            <option value="Team">Team / junior-level desk</option>
+          </select>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Contact</th>
+                <th>Role &amp; level</th>
+                <th>Phone</th>
+                <th>Email</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody id="contacts-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="methodology">
+          <h3>Methodology &amp; limits — please read</h3>
+          <p><strong>What's included:</strong> named executives only where a company's own website, press release or investor materials publicly attribute that name to that title, paired with the organisation's official published phone/email channel. Where no named person is publicly disclosed at a level, the row lists the real department-level enquiry channel instead of a blank or a guess.</p>
+          <p><strong>What's deliberately excluded:</strong> this directory does not include personal mobile numbers, direct-dial extensions or personal inboxes sourced from data-broker sites (e.g. ZoomInfo, RocketReach, SignalHire, ContactOut, LeadIQ) or scraped from LinkedIn. Those figures are frequently stale, resold without consent, and unverifiable — so none are reproduced here, even where they surfaced in research. In practice this means genuine <strong>named junior-level individual contacts are rarely public</strong>; the "Team" rows are the honest, verifiable stand-in.</p>
+          <p><strong>Freshness:</strong> compiled from public sources in July 2026. Titles, phone numbers and project handover dates in off-plan real estate change often — confirm directly with the company before relying on any entry here.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Indicative model for planning discussion — not a substitute for licensed GIS/BIM survey data. Compiled from public developer disclosures and press coverage, July 2026.</span>
+    <span id="theme-note">Auto light/dark</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================== DATA ============================== */
+
+var STAGES = [
+  { key:"prelaunch",     label:"Pre-Launch",         color:"#8891A6", h:30  },
+  { key:"pipeline",      label:"Pipeline Stage",     color:"#4C7EF3", h:58  },
+  { key:"early",         label:"Early Construction", color:"#E8A33D", h:104 },
+  { key:"construction",  label:"Under Construction", color:"#D9622B", h:168 },
+  { key:"handover",      label:"Handover",           color:"#2F9E68", h:222 }
+];
+var STAGE_BY_KEY = {};
+STAGES.forEach(function(s){ STAGE_BY_KEY[s.key] = s; });
+
+var DISTRICTS = [
+  { key:"downtown",     label:"Downtown Dubai",              cx:-260, cz:-230, w:460, d:420, tag:"#C9A15A" },
+  { key:"businessbay",  label:"Business Bay",                 cx: 250, cz:-230, w:480, d:420, tag:"#7CA6C9" },
+  { key:"marasi",       label:"Marasi Drive",                 cx:-260, cz: 240, w:460, d:400, tag:"#5FB6A8" },
+  { key:"d3",           label:"Dubai Design District · d3",   cx: 250, cz: 240, w:480, d:400, tag:"#B589C9" }
+];
+var DISTRICT_BY_KEY = {};
+DISTRICTS.forEach(function(d){ DISTRICT_BY_KEY[d.key] = d; });
+
+/*
+  Project pipeline data — compiled July 2026 from public developer disclosures,
+  press coverage and architect announcements (Emaar, DAMAC, Sobha Realty,
+  Ellington, OMNIYAT, Binghatti, Deyaar, Sankari Properties, Dubai Holding /
+  Meraas, Foster + Partners, and trade press). Dates are the best publicly
+  reported estimate and shift often in Dubai off-plan — verify before acting.
+*/
+var PROJECTS = [
+  // ---------------- DOWNTOWN DUBAI ----------------
+  { district:"downtown", name:"New Downtown-Adjacent Masterplan", developer:"Emaar Properties", stage:"prelaunch",
+    date:"Unveiled Jun 2026 · no sale date yet",
+    note:"AED 200bn, ~4.5M m² masterplan for ~150,000 residents across five character zones (Business Hub, Urban District, Young Families Cluster, Family Living Zone, villa enclave). Announced but not yet released for sale or construction.",
+    source:"emaar.com" },
+  { district:"downtown", name:"Elysian Tower", developer:"Emaar Properties", stage:"prelaunch",
+    date:"2026 launch window",
+    note:"Branded residential high-rise launch positioned within the Downtown Dubai portfolio.",
+    source:"emaar.com" },
+  { district:"downtown", name:"Dubai Creek Tower & Dubai Square", developer:"Emaar Properties", stage:"pipeline",
+    date:"Tender relaunch confirmed Q1 2026 · no completion date set",
+    note:"Long-paused supertall relaunched: Emaar confirmed the construction tender would reopen in Q1 2026, then paused pricing again over port-driven material cost swings. Revised design favours architectural form over exceeding Burj Khalifa's height.",
+    source:"constructionweekonline.com · agbi.com" },
+  { district:"downtown", name:"St Regis The Residences", developer:"Emaar Properties (Address/St Regis brand)", stage:"construction",
+    date:"Handover targeted Q4 2026",
+    note:"Branded residential tower in the Burj Khalifa district of Downtown Dubai, currently in construction ahead of a late-2026 handover.",
+    source:"emaar.com" },
+
+  // ---------------- BUSINESS BAY ----------------
+  { district:"businessbay", name:"Chic Tower", developer:"DAMAC Properties", stage:"handover",
+    date:"Completion Q2 2026",
+    note:"De Grisogono-branded residences on Dubai Canal; one of Business Bay's nearest-term 2026 handovers.",
+    source:"damacproperties.com" },
+  { district:"businessbay", name:"Canal Crown", developer:"DAMAC Properties", stage:"construction",
+    date:"Handover Q1–Q4 2027 (reported dates vary)",
+    note:"38-storey canal-front tower with studios through four-bedroom duplexes; in active construction.",
+    source:"damacproperties.com" },
+  { district:"businessbay", name:"The Crestmark", developer:"Ellington Properties", stage:"handover",
+    date:"Handover Q1 2026",
+    note:"Canal-side residences, one of Ellington's nearest 2026 completions in Business Bay.",
+    source:"ellingtonproperties.ae" },
+  { district:"businessbay", name:"One River Point", developer:"Ellington Properties", stage:"construction",
+    date:"Handover Q2 2027",
+    note:"Canal-facing residential tower currently under construction on a 70/30 payment plan.",
+    source:"ellingtonproperties.ae" },
+  { district:"businessbay", name:"Binghatti Skyrise", developer:"Binghatti Developers", stage:"construction",
+    date:"Completion targeted Dec 2026",
+    note:"Three-tower, ~3,300-apartment luxury high-rise complex, one of Binghatti's largest Business Bay developments.",
+    source:"binghatti.com" },
+  { district:"businessbay", name:"One Sankari", developer:"Sankari Properties", stage:"early",
+    date:"Handover targeted Q4 2027",
+    note:"Ultra-luxury tower (units from ~AED 40M) in early construction on a 50/50 payment plan.",
+    source:"sankariproperties.com" },
+  { district:"businessbay", name:"LUMENA ALTA", developer:"OMNIYAT", stage:"prelaunch",
+    date:"June 2026 launch pipeline",
+    note:"Set to become Business Bay's tallest commercial tower on completion; the largest commercial project in the June 2026 launch pipeline.",
+    source:"omniyat.com" },
+  { district:"businessbay", name:"Oxford Cove", developer:"IMAN Developers", stage:"prelaunch",
+    date:"June 2026 launch",
+    note:"New residential launch entering the Business Bay pipeline alongside LUMENA ALTA.",
+    source:"trade press, Jun 2026" },
+
+  // ---------------- MARASI DRIVE ----------------
+  { district:"marasi", name:"Terraces Marasi Drive", developer:"Keymaven", stage:"handover",
+    date:"Delivered Q2 2024",
+    note:"Twin 27-storey residential towers on Marasi Drive — already delivered and occupied; the benchmark 'handover' reference point for the corridor.",
+    source:"binayah.com" },
+  { district:"marasi", name:"Marasi Business Bay Waterfront", developer:"Dubai Holding", stage:"pipeline",
+    date:"Masterplan unveiled · pre-construction",
+    note:"AED 1bn+ waterfront masterplan along a 12km promenade with water homes, floating restaurants and five palm-lined marinas — planning stage, no towers on site yet.",
+    source:"dubaiholding.com" },
+  { district:"marasi", name:"VELA", developer:"OMNIYAT", stage:"construction",
+    date:"Handover targeted Q2 2027",
+    note:"Foster + Partners-designed ultra-luxury waterfront tower in Marasi Bay; main contract awarded to Arabian Construction Company (ACC Group), site works progressing.",
+    source:"omniyat.com · fosterandpartners.com" },
+  { district:"marasi", name:"VELA Viento", developer:"OMNIYAT", stage:"construction",
+    date:"Handover targeted Q3 2027",
+    note:"180m, 41-storey sister tower to VELA overlooking Marasi Bay, Burj Khalifa and Downtown Dubai; reported ~30% progress with core works underway.",
+    source:"omniyat.com · accgroup.com" },
+  { district:"marasi", name:"Regent Residences Dubai — Sankari Place", developer:"Sankari Properties", stage:"early",
+    date:"Design revealed · early works",
+    note:"Two 180m Foster + Partners-designed residential towers overlooking Marasi Marina; recently revealed design moving into early site works.",
+    source:"fosterandpartners.com" },
+  { district:"marasi", name:"DWTN Residences", developer:"Deyaar Development", stage:"construction",
+    date:"Completion targeted 2026",
+    note:"Luxury residential tower positioned along the Business Bay/Marasi waterfront corridor.",
+    source:"deyaar.ae" },
+
+  // ---------------- DUBAI DESIGN DISTRICT (d3) ----------------
+  { district:"d3", name:"d3 Waterfront Residential Masterplan", developer:"Meraas (Dubai Holding Real Estate)", stage:"prelaunch",
+    date:"Masterplan unveiled 2026",
+    note:"~18M ft² expansion between Downtown Dubai and Dubai Creek: canal-side residences, a cultural hub around the d3 Bowl, a wellness zone and the 'Design Line' pedestrian spine. Masterplan stage — pre-construction.",
+    source:"worldconstructionnetwork.com · dubaiholding.com" },
+  { district:"d3", name:"The Edit at d3", developer:"Meraas", stage:"early",
+    date:"Construction started 11 Jan 2026 · handover ~2030",
+    note:"Three-tower, 557-home waterfront development; construction broke ground in January 2026.",
+    source:"propertyfinder.ae" },
+  { district:"d3", name:"Atelis", developer:"Meraas", stage:"construction",
+    date:"Handover targeted ~Q2 2029",
+    note:"280-unit waterfront tower that sold out rapidly at launch; now in construction.",
+    source:"atelismeraas.com" }
+];
+
+/*
+  Contacts directory — compiled July 2026 from each organisation's own official
+  website / press materials. See on-page methodology for what is intentionally
+  excluded (personal numbers from data brokers, unverifiable scraped contacts).
+*/
+var CONTACTS = [
+  { company:"Emaar Properties", name:"Amit Jain", role:"Group Chief Executive Officer", level:"C-Suite",
+    phone:"+971 4 366 1688", email:"Investor-Relations@emaar.ae",
+    note:"Personal direct line not publicly disclosed; routed via Emaar's corporate channel.", source:"emaar.com" },
+  { company:"Emaar Properties", name:"Fawaz Sous", role:"Head of Sales, Emaar Development", level:"Executive",
+    phone:"800 EMAAR (36227)", email:"via emaar.com/contact-us",
+    note:"Sales leadership named on Emaar's own principal-officers listing.", source:"emaar.com" },
+  { company:"Emaar Properties", name:null, role:"Sales &amp; Off-Plan Enquiries Desk", level:"Team",
+    phone:"800 EMAAR (36227) · +971 4 366 1688 (intl.)", email:"Investor-Relations@emaar.ae (IR)",
+    note:"No individually named junior sales contacts are publicly published.", source:"emaar.com" },
+
+  { company:"Dubai Holding Real Estate (Dubai Properties &amp; Meraas)", name:"Khalid Al Malik", role:"Chief Executive Officer, Dubai Holding Real Estate", level:"C-Suite",
+    phone:"800 MERAAS (800-637227)", email:"via dubaiholding.com",
+    note:"Oversees the Marasi Business Bay waterfront and d3 masterplans.", source:"dubaiholding.com" },
+  { company:"Dubai Holding Real Estate (Dubai Properties &amp; Meraas)", name:"Anuradha Harish", role:"Chief Commercial Officer (Sales, Marketing &amp; Customer Care)", level:"Executive",
+    phone:"+971 4 871 3735", email:"via meraas.com/contact-us",
+    note:"Leads commercial strategy across Dubai Properties &amp; Meraas residential portfolio.", source:"dubaiholding.com" },
+  { company:"Dubai Holding Real Estate (Dubai Properties &amp; Meraas)", name:null, role:"Broker &amp; Agent Relations Team", level:"Team",
+    phone:"+971 4 871 3735", email:"agents@dhre.ae",
+    note:"Real, published desk for trade/agent enquiries on Marasi Business Bay and d3.", source:"meraas.com" },
+
+  { company:"DAMAC Properties", name:"Hussain Sajwani", role:"Founder &amp; Chairman", level:"C-Suite",
+    phone:"800-DAMAC", email:"connect@damacgroup.com",
+    note:"Personal office line not publicly disclosed; routed via DAMAC Group's official channel.", source:"damacgroup.com" },
+  { company:"DAMAC Properties", name:"Amira Sajwani", role:"Managing Director, Sales &amp; Development", level:"Executive",
+    phone:"+971 4 520 5400", email:"connect@damacgroup.com",
+    note:"Named sales leadership per DAMAC's own leadership materials.", source:"damacgroup.com" },
+  { company:"DAMAC Properties", name:null, role:"Sales Office", level:"Team",
+    phone:"+971 4 520 5400", email:"connect@damacgroup.com",
+    note:"Customer relations line: +971 4 515 6111.", source:"damacproperties.com" },
+
+  { company:"Sobha Realty", name:"Ravi Menon", role:"Chairman, Sobha Group", level:"C-Suite",
+    phone:"via sobharealty.com/contact-us", email:"via sobharealty.com/contact-us",
+    note:"Succeeded founder P.N.C. Menon as Chairman, Nov 2024.", source:"sobharealty.com" },
+  { company:"Sobha Realty", name:"Ashish Parakh", role:"Group Chief Sales &amp; Marketing Officer", level:"Executive",
+    phone:"via sobharealty.com/contact-us", email:"via sobharealty.com/contact-us",
+    note:"Full direct line/email not publicly published by Sobha; company channel only.", source:"sobharealty.com" },
+  { company:"Sobha Realty", name:null, role:"Sales &amp; Customer Service", level:"Team",
+    phone:"via sobharealty.com/contact-us", email:"via sobharealty.com/contact-us",
+    note:"Official published enquiry channel.", source:"sobharealty.com" },
+
+  { company:"Ellington Properties", name:"Elie Naaman", role:"Chief Executive Officer – International", level:"C-Suite",
+    phone:"via ellingtonproperties.ae", email:"info@ellingtongroup.com",
+    note:"Personal inbox not reproduced here; routed via Ellington's official channel.", source:"ellingtonproperties.ae" },
+  { company:"Ellington Properties", name:null, role:"Customer Care", level:"Team",
+    phone:"via ellingtonproperties.ae/contact", email:"CustomerCare@ellingtongroup.com",
+    note:"Official published desk covering Crestmark and One River Point enquiries.", source:"ellingtonproperties.ae" },
+
+  { company:"OMNIYAT", name:"Mahdi Amjad", role:"Founder &amp; Executive Chairman / CEO", level:"C-Suite",
+    phone:"via omniyat.com/contact", email:"via omniyat.com/contact",
+    note:"Personal direct line/email not publicly disclosed by OMNIYAT.", source:"omniyat.com" },
+  { company:"OMNIYAT", name:null, role:"Enquiries — Marasi Bay (VELA / VELA Viento)", level:"Team",
+    phone:"via omniyat.com/contact", email:"via omniyat.com/contact",
+    note:"HQ: Al Khaleej Al Tejari 1 St, Floor 26, Business Bay.", source:"omniyat.com" },
+
+  { company:"Binghatti Developers", name:"Muhammad BinGhatti", role:"Chairman &amp; Chief Executive Officer", level:"C-Suite",
+    phone:"+971 4 447 2000", email:"via binghatti.com/en/contact-us",
+    note:"Personal direct line not publicly disclosed.", source:"binghatti.com" },
+  { company:"Binghatti Developers", name:"Haytham Elashry", role:"Head of Sales Department", level:"Executive",
+    phone:"+971 4 447 2000", email:"via binghatti.com/en/contact-us",
+    note:"Named sales lead; direct email/extension not publicly published.", source:"binghatti.com" },
+  { company:"Binghatti Developers", name:null, role:"Sales Boutique — Dubai (DIFC)", level:"Team",
+    phone:"+971 4 447 2000", email:"via binghatti.com/en/contact-us",
+    note:"Gate Village 6, DIFC, Level 1, Dubai.", source:"binghatti.com" },
+
+  { company:"Deyaar Development", name:"Saeed Al Qatami", role:"Chief Executive Officer", level:"C-Suite",
+    phone:"+971 4 395 7700", email:"via deyaar.ae/contact-us",
+    note:"Personal direct line not publicly disclosed.", source:"deyaar.ae" },
+  { company:"Deyaar Development", name:"Batool Chreidi", role:"Investor Relations", level:"Executive",
+    phone:"+971 4 384 0909", email:"ir@deyaar.ae",
+    note:"Named IR contact with a published direct line — one of the few genuinely public named+phone+email rows.", source:"deyaar.ae" },
+  { company:"Deyaar Development", name:null, role:"Business Bay Sales Centre (DWTN Residences)", level:"Team",
+    phone:"+971 4 372 5800", email:"800-DEYAAR (339227)",
+    note:"Toll-free general line: 800-DEYAAR.", source:"deyaar.ae" },
+
+  { company:"Sankari Properties", name:null, role:"Sales Enquiries (One Sankari / Regent Residences)", level:"Team",
+    phone:"via sankariproperties.com", email:"via sankariproperties.com",
+    note:"No named executive or direct phone/email is publicly listed for Sankari Properties — website contact form only.", source:"sankariproperties.com" },
+
+  { company:"TECOM Group / Dubai Design District (d3)", name:null, role:"d3 Leasing Enquiries", level:"Team",
+    phone:"+971 4 433 3000", email:"via dubaidesigndistrict.com/connect/contact-us",
+    note:"Authority overseeing d3; TECOM Group corporate line 800 8 TECOM (83266).", source:"dubaidesigndistrict.com" },
+  { company:"TECOM Group / Dubai Design District (d3)", name:null, role:"TECOM Group Corporate Office", level:"Team",
+    phone:"800 8 TECOM (83266)", email:"customercare@tecomgroup.ae",
+    note:"Media enquiries: media@tecomgroup.ae.", source:"tecomgroup.ae" }
+];
+
+/* ============================== 3D SCENE BUILD ============================== */
+
+var world = document.getElementById("world");
+var buildingEls = [];      // {el, project, stage}
+var activeStages = {};     // key -> bool (visible)
+STAGES.forEach(function(s){ activeStages[s.key] = true; });
+var activeDistrict = "all";
+
+function el(tag, cls, parent){
+  var e = document.createElement(tag || "div");
+  if(cls) e.className = cls;
+  if(parent) parent.appendChild(e);
+  return e;
+}
+
+function place(e, x, y, z){
+  e.style.transform = "translate3d("+x+"px,"+y+"px,"+z+"px)";
+}
+
+function makeGround(dist, w, d){
+  var pad = el("div", "ground-face", world);
+  pad.style.width = w+"px";
+  pad.style.height = d+"px";
+  pad.style.transform =
+    "translate3d("+(dist.cx - w/2)+"px,0px,"+(dist.cz - d/2)+"px) rotateX(90deg)";
+
+  var tagH = 30, tagW = Math.max(170, dist.label.length*8.4);
+  var tag = el("div", "district-tag", world);
+  tag.style.width = tagW+"px";
+  tag.style.height = tagH+"px";
+  var plate = el("div","plate",tag);
+  plate.style.background = dist.tag;
+  plate.textContent = dist.label;
+  place(tag, dist.cx - tagW/2, -tagH - d/2 - 14, dist.cz - d/2 - 2);
+}
+
+// deterministic pseudo-random (seeded) so layout is stable across reloads
+function seeded(seed){
+  var s = seed % 2147483647; if (s<=0) s += 2147483646;
+  return function(){ s = s*16807 % 2147483647; return (s-1)/2147483646; };
+}
+
+function buildFace(cls, w, h, transform, parent){
+  var f = el("div","face "+cls,parent);
+  f.style.width = w+"px"; f.style.height = h+"px";
+  f.style.left = (-w/2)+"px"; f.style.top = (-h/2)+"px";
+  f.style.transform = transform;
+  return f;
+}
+
+function makeBuilding(project, x, z, footprint, seedFn){
+  var stage = STAGE_BY_KEY[project.stage];
+  var W = footprint, D = footprint, H = stage.h * (0.86 + seedFn()*0.34);
+
+  var box = el("div","building",world);
+  box.dataset.stage = project.stage;
+  box.dataset.district = project.district;
+  place(box, x, -H/2, z);
+
+  var c = stage.color;
+  // box is centered at its own local origin (0,0,0); faces are each centered
+  // rectangles rotated + pushed out by half the box's depth/width/height.
+  var front = buildFace("face front", W, H, "translateZ("+(D/2)+"px)", box);
+  front.style.background = c; el("div","win",front);
+  var back = buildFace("face back", W, H, "rotateY(180deg) translateZ("+(D/2)+"px)", box);
+  back.style.background = c; el("div","win",back);
+  var right = buildFace("face side-r", D, H, "rotateY(90deg) translateZ("+(W/2)+"px)", box);
+  right.style.background = c;
+  var left = buildFace("face side-l", D, H, "rotateY(-90deg) translateZ("+(W/2)+"px)", box);
+  left.style.background = c;
+  var top = buildFace("face top", W, D, "rotateX(90deg) translateZ("+(H/2)+"px)", box);
+  top.style.background = c;
+
+  // crane flourish for early / under-construction stages
+  if(project.stage === "early" || project.stage === "construction"){
+    var crane = el("div","crane",world);
+    var mastH = H + 70;
+    var mast = el("div","mast",crane); mast.style.width="4px"; mast.style.height=mastH+"px";
+    place(mast, x - W/2 - 10, -mastH, z - D/2 - 10);
+    var jib = el("div","jib",crane); jib.style.width="86px"; jib.style.height="3px";
+    var jibEl = jib; jibEl.style.transform = "translate3d("+(x - W/2 - 10)+"px,"+(-mastH)+"px,"+(z - D/2 - 10)+"px) rotateY(20deg)";
+    var cwt = el("div","cwt",crane); cwt.style.width="10px"; cwt.style.height="10px";
+    place(cwt, x - W/2 - 10 - 18, -mastH+2, z - D/2 - 10);
+  }
+
+  buildingEls.push({ el: box, project: project, stage: project.stage });
+
+  box.addEventListener("pointerdown", function(ev){ ev._buildingHit = box; }, true);
+}
+
+// lay each district's projects out on a small internal grid, then size the
+// ground plate to the actual footprint (plus a fixed margin) rather than an
+// arbitrary fixed size — keeps ground and buildings visually attached.
+DISTRICTS.forEach(function(dist){
+  var items = PROJECTS.filter(function(p){ return p.district === dist.key; });
+  var cols = Math.ceil(Math.sqrt(items.length));
+  var footprint = 58;
+  var gap = 46;
+  var rows = Math.ceil(items.length/cols);
+  var totalW = cols*footprint + (cols-1)*gap;
+  var totalD = rows*footprint + (rows-1)*gap;
+  var margin = 70;
+  makeGround(dist, totalW + margin*2, totalD + margin*2);
+  var rand = seeded(dist.cx*7 + dist.cz*13 + 91);
+  items.forEach(function(p, i){
+    var col = i % cols, row = Math.floor(i/cols);
+    var x = dist.cx - totalW/2 + footprint/2 + col*(footprint+gap);
+    var z = dist.cz - totalD/2 + footprint/2 + row*(footprint+gap);
+    makeBuilding(p, x, z, footprint, rand);
+  });
+});
+
+/* ============================== CAMERA (orbit + zoom) ============================== */
+
+var stageEl = document.getElementById("stage");
+var camRX = 50, camRZ = -28, camScale = 1;
+var focusX = 0, focusZ = 0; // world pan offset (px), used by "focus district"
+
+var CAM_DIST = 2000; // fixed dolly-back so the scene sits centered in the perspective frustum
+function applyCamera(withTransition){
+  world.style.transition = withTransition ? "transform .5s cubic-bezier(.2,.7,.2,1)" : "none";
+  world.style.transform =
+    "translateZ(-"+CAM_DIST+"px) scale("+camScale+") rotateX("+camRX+"deg) rotateZ("+camRZ+"deg) " +
+    "translate3d("+(-focusX)+"px,0px,"+(-focusZ)+"px)";
+}
+applyCamera(false);
+
+var dragging = false, lastX=0, lastY=0, moved=0, downTarget=null;
+stageEl.addEventListener("pointerdown", function(e){
+  dragging = true; lastX=e.clientX; lastY=e.clientY; moved=0; downTarget=e.target;
+  stageEl.classList.add("grabbing");
+  stageEl.setPointerCapture(e.pointerId);
+});
+stageEl.addEventListener("pointermove", function(e){
+  if(!dragging) return;
+  var dx = e.clientX-lastX, dy = e.clientY-lastY;
+  moved += Math.abs(dx)+Math.abs(dy);
+  camRZ += dx*0.28;
+  camRX = Math.max(28, Math.min(82, camRX - dy*0.22));
+  lastX=e.clientX; lastY=e.clientY;
+  applyCamera(false);
+});
+function endDrag(e){
+  if(!dragging) return;
+  dragging=false; stageEl.classList.remove("grabbing");
+  if(moved < 6){ handlePick(downTarget); }
+}
+stageEl.addEventListener("pointerup", endDrag);
+stageEl.addEventListener("pointercancel", endDrag);
+stageEl.addEventListener("wheel", function(e){
+  e.preventDefault();
+  camScale = Math.max(0.5, Math.min(2.1, camScale * (1 - e.deltaY*0.0012)));
+  applyCamera(false);
+}, { passive:false });
+
+document.getElementById("zoom-in").addEventListener("click", function(){
+  camScale = Math.min(2.1, camScale*1.18); applyCamera(true);
+});
+document.getElementById("zoom-out").addEventListener("click", function(){
+  camScale = Math.max(0.5, camScale*0.85); applyCamera(true);
+});
+window.addEventListener("keydown", function(e){
+  if(e.key === "+" || e.key === "="){ camScale = Math.min(2.1, camScale*1.12); applyCamera(true); }
+  if(e.key === "-" || e.key === "_"){ camScale = Math.max(0.5, camScale*0.9); applyCamera(true); }
+});
+
+function handlePick(target){
+  var node = target && target.closest ? target.closest(".building") : null;
+  if(!node) return;
+  var hit = buildingEls.find(function(b){ return b.el === node; });
+  if(hit) selectBuilding(hit);
+}
+
+/* ============================== LEGEND / FILTER ============================== */
+
+var legendRows = document.getElementById("legend-rows");
+STAGES.forEach(function(s){
+  var count = PROJECTS.filter(function(p){ return p.stage===s.key; }).length;
+  var row = el("label","legend-row",legendRows);
+  var cb = document.createElement("input");
+  cb.type = "checkbox"; cb.checked = true; cb.dataset.stage = s.key;
+  var sw = el("span","swatch"); sw.style.background = s.color;
+  var lbl = el("span","lbl"); lbl.textContent = s.label;
+  var cnt = el("span","cnt"); cnt.textContent = count;
+  row.appendChild(cb); row.appendChild(sw); row.appendChild(lbl); row.appendChild(cnt);
+  cb.addEventListener("change", function(){
+    activeStages[s.key] = cb.checked;
+    refreshVisibility();
+  });
+});
+
+function refreshVisibility(){
+  buildingEls.forEach(function(b){
+    var visibleStage = activeStages[b.stage];
+    var visibleDistrict = (activeDistrict === "all") || (b.project.district === activeDistrict);
+    b.el.classList.toggle("dim", !(visibleStage && visibleDistrict));
+  });
+}
+
+/* ============================== DISTRICT FOCUS ============================== */
+
+var distHud = document.getElementById("districts-hud");
+DISTRICTS.forEach(function(d){
+  var b = el("button", null, distHud);
+  b.textContent = d.label; b.dataset.district = d.key;
+  distHud.appendChild(b);
+});
+
+distHud.addEventListener("click", function(e){
+  var btn = e.target.closest("button");
+  if(!btn) return;
+  Array.from(distHud.querySelectorAll("button")).forEach(function(b){ b.classList.remove("active"); });
+  btn.classList.add("active");
+  var key = btn.dataset.district;
+  activeDistrict = key;
+  if(key === "all"){
+    focusX = 0; focusZ = 0; camScale = Math.min(camScale, 0.85); camRZ = -28; camRX = 58;
+  } else {
+    var d = DISTRICT_BY_KEY[key];
+    focusX = d.cx; focusZ = d.cz; camScale = Math.max(camScale, 1.25); camRZ = -28; camRX = 58;
+  }
+  applyCamera(true);
+  refreshVisibility();
+});
+
+/* ============================== DETAIL DRAWER ============================== */
+
+var drawer = document.getElementById("drawer");
+var drawerBody = document.getElementById("drawer-body");
+document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+
+function closeDrawer(){
+  drawer.classList.remove("open");
+  buildingEls.forEach(function(b){ b.el.classList.remove("selected"); });
+}
+
+function selectBuilding(hit){
+  buildingEls.forEach(function(b){ b.el.classList.remove("selected"); });
+  hit.el.classList.add("selected");
+  var p = hit.project, s = STAGE_BY_KEY[p.stage], d = DISTRICT_BY_KEY[p.district];
+  drawerBody.innerHTML =
+    '<span class="stage-pill" style="background:'+s.color+'22;color:'+s.color+'"><i style="background:'+s.color+'"></i>'+s.label+'</span>' +
+    '<h3>'+p.name+'</h3>' +
+    '<div class="developer">'+p.developer+' · '+d.label+'</div>' +
+    '<dl>' +
+      '<dt>Timeline</dt><dd>'+p.date+'</dd>' +
+    '</dl>' +
+    '<p class="note">'+p.note+'</p>' +
+    '<div class="src">Source: '+p.source+'</div>';
+  drawer.classList.add("open");
+}
+
+/* ============================== TABS ============================== */
+
+var tabModel = document.getElementById("tab-model"), tabContacts = document.getElementById("tab-contacts");
+var viewModel = document.getElementById("view-model"), viewContacts = document.getElementById("view-contacts");
+function showTab(which){
+  var onModel = which === "model";
+  viewModel.classList.toggle("active", onModel);
+  viewContacts.classList.toggle("active", !onModel);
+  tabModel.classList.toggle("active", onModel);
+  tabContacts.classList.toggle("active", !onModel);
+  tabModel.setAttribute("aria-selected", onModel);
+  tabContacts.setAttribute("aria-selected", !onModel);
+}
+tabModel.addEventListener("click", function(){ showTab("model"); });
+tabContacts.addEventListener("click", function(){ showTab("contacts"); });
+
+/* ============================== CONTACTS TABLE ============================== */
+
+var tbody = document.getElementById("contacts-tbody");
+function levelBadge(level){
+  var cls = level === "C-Suite" ? "lvl-csuite" : level === "Executive" ? "lvl-exec" : "lvl-team";
+  return '<span class="lvl-badge '+cls+'">'+level+'</span>';
+}
+function renderContacts(){
+  var q = document.getElementById("contact-search").value.trim().toLowerCase();
+  var lvl = document.getElementById("contact-level").value;
+  tbody.innerHTML = "";
+  CONTACTS.forEach(function(c){
+    if(lvl && c.level !== lvl) return;
+    var hay = (c.company+" "+(c.name||"")+" "+c.role).toLowerCase();
+    if(q && hay.indexOf(q) === -1) return;
+    var tr = document.createElement("tr");
+    tr.innerHTML =
+      '<td class="company">'+c.company+'</td>' +
+      '<td class="contact-name">'+(c.name ? c.name : '<span class="noname">— not publicly named —</span>')+'</td>' +
+      '<td class="role">'+c.role+levelBadge(c.level)+'</td>' +
+      '<td class="phone">'+linkifyPhone(c.phone)+'</td>' +
+      '<td class="email">'+linkifyEmail(c.email)+'</td>' +
+      '<td class="note">'+c.note+'</td>';
+    tbody.appendChild(tr);
+  });
+}
+function linkifyPhone(p){
+  var m = p.match(/\+?[\d][\d\s()-]{6,}\d/);
+  if(!m) return p;
+  var num = m[0]; var tel = num.replace(/[^\d+]/g,"");
+  return p.replace(num, '<a href="tel:'+tel+'">'+num+'</a>');
+}
+function linkifyEmail(t){
+  var m = t.match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
+  if(!m) return t;
+  return t.replace(m[0], '<a href="mailto:'+m[0]+'">'+m[0]+'</a>');
+}
+document.getElementById("contact-search").addEventListener("input", renderContacts);
+document.getElementById("contact-level").addEventListener("change", renderContacts);
+renderContacts();
+
+/* initial state */
+refreshVisibility();
+
+})();
+</script>
+</body>
+</html>
